@@ -31,6 +31,20 @@
 # membership PR (drop the repo from ci-green-fleet's include list) through the
 # normal pipeline — not an org-owner ruleset edit. Blast radius: that one repo.
 #
+# THE NEWEST ATTEMPT DECIDES. The API lists the latest attempt per check SUITE,
+# and one workflow file that runs several times for a head (several
+# pull_request event types) makes one suite per run, so an older run's failure
+# would outvote a newer pass of the same job. For check runs made by GitHub
+# Actions only the newest attempt of each (workflow file, triggering event,
+# check name) counts, newest by started_at with the larger check run id breaking
+# a tie, whatever its conclusion (a newest cancelled is still red). A skipped
+# attempt never replaces one that was not skipped: only when every attempt of a
+# check is skipped does the newest skipped one decide. The workflow file and
+# event come from the repository's own run list (hence `actions: read`); a suite
+# that cannot be mapped stays a separate check, as before. Two workflow files,
+# or two events, that share a job name stay two checks. Check runs from other
+# apps and commit statuses are judged exactly as before.
+#
 # NO ACTIONS. Nothing to SHA-pin, no third-party code in the merge path: plain
 # `gh api` reads under the workflow's own read-only grants.
 #
@@ -43,6 +57,7 @@ on:
   pull_request:
 
 permissions:
+  actions: read
   checks: read
   statuses: read
 
@@ -76,10 +91,30 @@ jobs:
           while :; do
             now=$(date +%s)
 
-            # Check runs on the head, latest attempt per check, minus this job.
+            # Check runs on the head, latest attempt per check suite, minus this job.
             runs="$(gh api --paginate "repos/$REPO/commits/$SHA/check-runs?per_page=100" \
-              --jq '[.check_runs[] | select(.name != "gate") | {name, status, conclusion}]' \
+              --jq '[.check_runs[] | select(.name != "gate")
+                | {id, name, status, conclusion, started_at, suite: .check_suite.id, app: .app.slug}]' \
               | jq -s 'add // []')"
+
+            # check suite id -> workflow file, from this repo's runs for the head.
+            wf="$(gh api --paginate "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100" \
+              --jq '[.workflow_runs[] | {key: (.check_suite_id | tostring), value: {path, event}}]' \
+              | jq -s 'add // [] | from_entries')"
+
+            # Actions check runs that map to a workflow file: keep only the newest
+            # attempt of each (file, event, name). A skipped attempt is passed over
+            # while any attempt of that check is not skipped (or still running);
+            # only when all are skipped does the newest skipped one decide. A run
+            # still without started_at counts as newest, so it reads as pending.
+            # Everything else passes through.
+            runs="$(jq --argjson wf "$wf" '
+              map(. + {wf: (if .app == "github-actions" then $wf[(.suite | tostring)] else null end)})
+              | (map(select(.wf != null)) | group_by([.wf.path, .wf.event, .name])
+                 | map((map(select(.conclusion != "skipped"))) as $real
+                       | (if ($real | length) > 0 then $real else . end)
+                       | max_by([(.started_at // "9999"), .id]))) as $newest
+              | map(select(.wf == null)) + $newest' <<<"$runs")"
 
             # Legacy commit statuses (state is "pending" when there are none,
             # so gate on the count before trusting the state).
