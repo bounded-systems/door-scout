@@ -24,6 +24,6 @@ generated mirror, kept honest by the `*-mirror` checks (`nix flake check`):
 | Dir | Pinned input | Bump |
 |---|---|---|
 | `lib/runtime.ts` | [`door-kit`](https://github.com/bounded-systems/door-kit) `@a3ae40e` | `nix flake update door-kit` + `nix run .#sync-door-kit` |
-| `guest-room/` | [`guest-room`](https://github.com/bounded-systems/guest-room) `@5bc85b6` | `nix flake update guest-room` + `nix run .#sync-guest-room` |
+| `guest-room/` | [`guest-room`](https://github.com/bounded-systems/guest-room) `@79662ab` | `nix flake update guest-room` + `nix run .#sync-guest-room` |
 
 _Extracted from claude-box `scoutd.ts` — decomposition epic `prx-ii01`, card 2._
