@@ -15,9 +15,8 @@ function loadedFiles(entry: string, seen = new Set<string>()): Set<string> {
   seen.add(entry);
   if (entry.endsWith(".json")) return seen;
   const source = readFileSync(join(root, entry), "utf-8");
-  for (const { path } of new Bun.Transpiler({ loader: "ts" }).scanImports(source)) {
-    if (!path.startsWith(".")) continue;
-    const file = normalize(join(dirname(entry), path));
+  for (const [, path] of source.matchAll(/\b(?:from|import) "(\.\.?\/[^"]+)"/g)) {
+    const file = normalize(join(dirname(entry), path!));
     loadedFiles(/\.\w+$/.test(file) ? file : `${file}.ts`, seen);
   }
   return seen;
