@@ -48,6 +48,7 @@
               scoutdSrc = pkgs.runCommand "scoutd-src" { } ''
                 mkdir -p $out/app/lib $out/app/guest-room
                 cp ${./scoutd.ts} $out/app/scoutd.ts
+                cp ${./package.json} $out/app/package.json
                 # the published scout-wire agreement, next to scoutd for the
                 # runtime shadow-validation (log-only). Kept fresh by the pin.
                 cp ${scout-wire}/manifest.json $out/app/scout-wire.manifest.json
