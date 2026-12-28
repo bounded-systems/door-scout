@@ -153,8 +153,8 @@ function loadToken(tokenPath: string): void {
 
 // ── Utility ──────────────────────────────────────────────────────────────────
 
-function sha256(data: string): string {
-  return createHash("sha256").update(data).digest("hex");
+function sha256(data: ArrayBuffer): string {
+  return createHash("sha256").update(new Uint8Array(data)).digest("hex");
 }
 
 /** Error message from a thrown daemon error ({code,message}) or any value. */
@@ -935,7 +935,7 @@ async function handleDownload(params: Record<string, unknown>): Promise<unknown>
     url,
     size: buffer.byteLength,
     contentType: resp.headers.get("content-type"),
-    sha256: sha256(Buffer.from(buffer).toString("binary")),
+    sha256: sha256(buffer),
     data: Buffer.from(buffer).toString("base64"),
   };
 }
